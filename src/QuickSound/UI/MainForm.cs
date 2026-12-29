@@ -301,11 +301,17 @@ namespace QuickSound.UI
                     _sound.Use(row.Device);
                     RefreshAll();
                 };
-                Add(list, row, 0, 0, Inner - 18, RowHeight);
+                Add(list, row, 0, 0, Inner, RowHeight);
                 row.Top = list.AutoScrollPosition.Y + rows.Count * Px(RowHeight + RowGap);
                 rows.Add(row);
             }
-            for (int i = 0; i < rows.Count; i++) rows[i].Show(devices[i]);
+            bool scrolls = rows.Count * Px(RowHeight + RowGap) > list.Height;
+            int width = Px(Inner) - (scrolls ? SystemInformation.VerticalScrollBarWidth : 0);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                rows[i].Width = width;
+                rows[i].Show(devices[i]);
+            }
             list.ResumeLayout();
             // Another microphone: the test goes on with it.
             string active = devices.FirstOrDefault(d => d.IsDefault)?.Id;
@@ -474,7 +480,7 @@ namespace QuickSound.UI
 
         private AppRow AddApp(AppVolume app)
         {
-            const int Width = Inner - 18;
+            const int Width = Inner - 8; // room for the scroll bar
             var row = new AppRow { Panel = Add(_apps, new Panel(), 0, 0, Width, AppHeight) };
             if (app.Icon != null) Add(row.Panel, new PictureBox { Image = app.Icon, SizeMode = PictureBoxSizeMode.Zoom }, 4, 1, 20, 20);
             var volume = row.Volume = AddVolume(row.Panel, 0, 0, Width, false, _normal, _normal);

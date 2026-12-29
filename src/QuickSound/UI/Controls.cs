@@ -264,7 +264,7 @@ namespace QuickSound.UI
             string state = State(Device);
             if (state != null)
             {
-                int width = TextRenderer.MeasureText(g, state, _small, Size.Empty, Flags).Width;
+                int width = TextRenderer.MeasureText(g, state, _small, new Size(int.MaxValue, Height), TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + 2;
                 TextRenderer.DrawText(g, state, _small, new Rectangle(right - width, 0, width, Height), Device.Connecting ? Theme.Accent : Theme.Warning, Flags);
                 right -= width + (int)(8 * Zoom);
             }
