@@ -76,12 +76,6 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures/
 
-      - name: Pictures in the log
-        if: always() && github.event_name == 'pull_request'
-        shell: pwsh
-        run: |
-          Get-ChildItem "$env:RUNNER_TEMP\pictures\*.png" | ForEach-Object { "PICTURE $($_.Name) " + [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) }
-
       - name: Smoke test (install, start, uninstall)
         shell: pwsh
         run: ./build/smoke-test.ps1 -Exe src/QuickSound/bin/Release/net48/QuickSound.exe -ExpectedVersion ${{ steps.version.outputs.version }}
