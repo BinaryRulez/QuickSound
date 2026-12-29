@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{8AA1371C-F817-4682-9F5C-033A6401DD76}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuickSound", "src\QuickSound\QuickSound.csproj", "{921B4C10-991A-4DFB-9B18-3F66BE137476}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{810A5AEF-18DE-4328-9152-9476284EF300}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuickSound.Tests", "tests\QuickSound.Tests\QuickSound.Tests.csproj", "{CE163244-7BE0-4A83-A774-33135B16584E}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{921B4C10-991A-4DFB-9B18-3F66BE137476}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{921B4C10-991A-4DFB-9B18-3F66BE137476}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{921B4C10-991A-4DFB-9B18-3F66BE137476}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{921B4C10-991A-4DFB-9B18-3F66BE137476}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CE163244-7BE0-4A83-A774-33135B16584E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CE163244-7BE0-4A83-A774-33135B16584E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CE163244-7BE0-4A83-A774-33135B16584E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CE163244-7BE0-4A83-A774-33135B16584E}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{921B4C10-991A-4DFB-9B18-3F66BE137476} = {8AA1371C-F817-4682-9F5C-033A6401DD76}
+		{CE163244-7BE0-4A83-A774-33135B16584E} = {810A5AEF-18DE-4328-9152-9476284EF300}
+	EndGlobalSection
+EndGlobal
