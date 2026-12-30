@@ -145,14 +145,15 @@ namespace QuickSound.Audio
         {
             if (IsOn(device)) return;
             string path = OutputsKey + "\\" + device;
+            Registry.LocalMachine.DeleteSubKeyTree(DevicesKey + "\\" + device, false); // what was noted before a new driver no longer holds
             using (var effects = OpenProtected(path + @"\FxProperties")) // an empty one is the same as none
             using (var own = Registry.LocalMachine.CreateSubKey(DevicesKey + "\\" + device))
             {
-                var added = new List<string>(own.GetValue("Added") as string[] ?? new string[0]);
+                var added = new List<string>();
                 void Add(string name, string[] value)
                 {
                     added.Add(name);
-                    own.SetValue("Added", added.Distinct().ToArray(), RegistryValueKind.MultiString); // before the change: it can always be undone
+                    own.SetValue("Added", added.ToArray(), RegistryValueKind.MultiString); // before the change: it can always be undone
                     effects.SetValue(name, value, RegistryValueKind.MultiString);
                 }
 
