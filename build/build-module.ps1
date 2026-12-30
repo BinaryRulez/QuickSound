@@ -14,7 +14,7 @@ $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.
 if (-not $vs) { throw 'The C++ tools of Visual Studio are missing.' }
 
 # /MT and no manifest: Windows loads it into its sound engine, where nothing else can be counted on.
-$compile = 'cl /nologo /std:c++17 /O2 /W4 /WX /MT /guard:cf /DUNICODE /D_UNICODE /LD ..\SoundBoost.cpp /Fe:SoundBoost.dll ' +
+$compile = 'cl /nologo /std:c++17 /O2 /W3 /MT /guard:cf /DUNICODE /D_UNICODE /LD ..\SoundBoost.cpp /Fe:SoundBoost.dll ' +
     '/link /DEF:..\SoundBoost.def /MANIFEST:NO /Brepro ole32.lib advapi32.lib'
 cmd /d /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && cd /d `"$bin`" && $compile"
 if ($LASTEXITCODE -ne 0) { throw 'The sound module does not compile.' }

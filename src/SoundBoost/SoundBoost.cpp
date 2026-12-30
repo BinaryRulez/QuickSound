@@ -13,6 +13,14 @@ static const GUID FloatFormat = { 3, 0, 0x10, { 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b,
 static const wchar_t SettingsKey[] = L"SOFTWARE\\QuickSound\\Boost";
 static volatile LONG g_alive = 0;
 
+#include <stdio.h>
+static void Log(const char* f, ...)
+{
+    va_list a; va_start(a, f); char t[600]; int n = sprintf_s(t, "%lu %lu ", GetTickCount(), GetCurrentProcessId()); vsprintf_s(t + n, 500, f, a); va_end(a);
+    FILE* h; if (fopen_s(&h, "C:\\qslog\\log.txt", "a") == 0) { fprintf(h, "%s\n", t); fclose(h); }
+}
+static const char* G(REFGUID g) { static thread_local char t[8][20]; static thread_local int i; char* b = t[i++ % 8]; sprintf_s(b, 20, "%08lX", g.Data1); return b; }
+
 class Module final : public IAudioProcessingObject, public IAudioProcessingObjectRT, public IAudioProcessingObjectConfiguration, public IAudioSystemEffects
 {
     // Windows may put the object inside one of its own (COM aggregation): only this part then counts its own references.
@@ -35,7 +43,7 @@ class Module final : public IAudioProcessingObject, public IAudioProcessingObjec
     volatile LONG _percent = 100;
     unsigned _channels = 0;
     float _gain = 1, _limit = 1, _recovery = 0;
-    bool _locked = false;
+    bool _locked = false; int _seen = 0;
 
     ~Module()
     {
@@ -51,7 +59,7 @@ class Module final : public IAudioProcessingObject, public IAudioProcessingObjec
         else if (id == __uuidof(IAudioProcessingObjectRT)) *result = static_cast<IAudioProcessingObjectRT*>(this);
         else if (id == __uuidof(IAudioProcessingObjectConfiguration)) *result = static_cast<IAudioProcessingObjectConfiguration*>(this);
         else if (id == __uuidof(IAudioSystemEffects)) *result = static_cast<IAudioSystemEffects*>(this);
-        else { *result = nullptr; return E_NOINTERFACE; }
+        else { *result = nullptr; Log("QI refused %s", G(id)); return E_NOINTERFACE; }
         static_cast<IUnknown*>(*result)->AddRef();
         return S_OK;
     }
@@ -101,6 +109,7 @@ class Module final : public IAudioProcessingObject, public IAudioProcessingObjec
     static HRESULT Check(IAudioMediaType* other, IAudioMediaType* asked, IAudioMediaType** supported)
     {
         if (!asked || !supported) return E_POINTER;
+        UNCOMPRESSEDAUDIOFORMAT x = {}, y = {}; asked->GetUncompressedAudioFormat(&x); if (other) other->GetUncompressedAudioFormat(&y); Log("Format asked %s %lu ch %lu b %.0f, other %s %lu ch %lu b %.0f", G(x.guidFormatType), x.dwSamplesPerFrame, x.dwBytesPerSampleContainer, x.fFramesPerSecond, G(y.guidFormatType), y.dwSamplesPerFrame, y.dwBytesPerSampleContainer, y.fFramesPerSecond);
         *supported = nullptr;
         UNCOMPRESSEDAUDIOFORMAT a = {}, b = {};
         bool hasOther = other && Usable(other, b);
@@ -141,6 +150,7 @@ public:
 
     STDMETHODIMP GetRegistrationProperties(APO_REG_PROPERTIES** result) override
     {
+        Log("Properties");
         if (!result) return E_POINTER;
         auto properties = static_cast<APO_REG_PROPERTIES*>(CoTaskMemAlloc(sizeof(APO_REG_PROPERTIES))); // has room for one interface
         *result = properties;
@@ -158,7 +168,7 @@ public:
         return S_OK;
     }
 
-    STDMETHODIMP Initialize(UINT32, BYTE*) override { return S_OK; }
+    STDMETHODIMP Initialize(UINT32 n, BYTE*) override { Log("Initialize %u", n); return S_OK; }
     STDMETHODIMP IsInputFormatSupported(IAudioMediaType* output, IAudioMediaType* asked, IAudioMediaType** supported) override { return Check(output, asked, supported); }
     STDMETHODIMP IsOutputFormatSupported(IAudioMediaType* input, IAudioMediaType* asked, IAudioMediaType** supported) override { return Check(input, asked, supported); }
 
@@ -174,6 +184,7 @@ public:
     STDMETHODIMP LockForProcess(UINT32 inputs, APO_CONNECTION_DESCRIPTOR** in, UINT32 outputs, APO_CONNECTION_DESCRIPTOR** out) override
     {
         if (_locked) return APOERR_APO_LOCKED;
+        Log("Lock %u %u", inputs, outputs);
         if (inputs != 1 || outputs != 1 || !in || !out) return APOERR_NUM_CONNECTIONS_INVALID;
         UNCOMPRESSEDAUDIOFORMAT a = {}, b = {};
         if (!Usable(in[0]->pFormat, a) || !Usable(out[0]->pFormat, b) || a.dwSamplesPerFrame != b.dwSamplesPerFrame) return APOERR_FORMAT_NOT_SUPPORTED;
@@ -190,6 +201,7 @@ public:
         _stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         if (_stop) _thread = CreateThread(nullptr, 0, Watch, this, 0, nullptr); // without it the sound still plays, with the present boost
         _locked = true;
+        Log("Locked percent %ld", _percent);
         return S_OK;
     }
 
@@ -198,6 +210,7 @@ public:
         if (!_locked) return APOERR_ALREADY_UNLOCKED;
         StopWatching();
         _locked = false;
+        Log("Unlock, flags seen %d", _seen);
         return S_OK;
     }
 
@@ -209,6 +222,7 @@ public:
     STDMETHODIMP_(void) APOProcess(UINT32, APO_CONNECTION_PROPERTY** in, UINT32, APO_CONNECTION_PROPERTY** out) override
     {
         const UINT32 frames = in[0]->u32ValidFrameCount;
+        _seen |= 1 << in[0]->u32BufferFlags;
         auto from = reinterpret_cast<const float*>(in[0]->pBuffer);
         auto to = reinterpret_cast<float*>(out[0]->pBuffer);
         out[0]->u32ValidFrameCount = frames;
@@ -258,7 +272,7 @@ public:
     STDMETHODIMP CreateInstance(IUnknown* outer, REFIID id, void** result) override
     {
         if (!result) return E_POINTER;
-        *result = nullptr;
+        *result = nullptr; Log("Create outer %d iid %s", outer != nullptr, G(id));
         if (outer && id != __uuidof(IUnknown)) return CLASS_E_NOAGGREGATION;
         auto module = new (std::nothrow) Module(outer);
         if (!module) return E_OUTOFMEMORY;

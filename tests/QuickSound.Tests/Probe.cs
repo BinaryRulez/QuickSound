@@ -28,20 +28,21 @@ namespace QuickSound.Tests
                 sound.Use(sound.Devices(flow).First(d => d.Connected && d.Detail.Contains("VB-Audio")));
                 sound.SetVolume(flow, 100); sound.SetMuted(flow, false);
             }
+            System.IO.Directory.CreateDirectory(@"C:\qslog"); Run("icacls", @"C:\qslog /grant *S-1-1-0:(OI)(CI)F");
             BoostModule.Install();
             _log.WriteLine("COM: " + Run("powershell.exe", "-NoProfile -Command \"[Activator]::CreateInstance([Type]::GetTypeFromCLSID('" + Id + "')).GetType().FullName\""));
             _log.WriteLine("signature flag: " + Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Audio", "DisableProtectedAudioDG", null));
             sound.SetBoost(150);
             var tries = new (string, Action<RegistryKey>)[]
             {
-                ("legacy 7", k => { k.SetValue(E + 7, Id); k.SetValue(M + 7, new[] { N }); }),
+                ("none", k => { }),
                 ("legacy 5", k => { k.SetValue(E + 5, Id); k.SetValue(M + 5, new[] { N }); }),
                 ("legacy 6", k => { k.SetValue(E + 6, Id); k.SetValue(M + 6, new[] { N }); }),
-                ("legacy 1", k => k.SetValue(E + 1, Id)),
-                ("list 15 with title and association", k => { k.SetValue("{b725f130-47ef-101a-a5f1-02608c9eebac},10", "QuickSound"); k.SetValue(E + 0, "{00000000-0000-0000-0000-000000000000}"); k.SetValue(E + 15, new[] { Id }); k.SetValue(M + 7, new[] { N }); }),
+                ("none", k => { }),
+                ("legacy 7", k => { k.SetValue(E + 7, Id); k.SetValue(M + 7, new[] { N }); }),
                 ("list 13", k => { k.SetValue(E + 13, new[] { Id }); k.SetValue(M + 5, new[] { N }); }),
                 ("list 14", k => { k.SetValue(E + 14, new[] { Id }); k.SetValue(M + 6, new[] { N }); }),
-                ("5 and list 15", k => { k.SetValue(E + 5, Id); k.SetValue(M + 5, new[] { N }); k.SetValue(E + 15, new[] { Id }); k.SetValue(M + 7, new[] { N }); }),
+                ("list 15", k => { k.SetValue(E + 15, new[] { Id }); k.SetValue(M + 7, new[] { N }); }),
             };
             foreach (var (name, set) in tries)
             {
@@ -57,9 +58,8 @@ namespace QuickSound.Tests
                     RealBoostTests.Play(0.25, test => _log.WriteLine(name + ": " + RealBoostTests.Peak(test)));
                 }
                 catch (Exception ex) { _log.WriteLine(name + ": " + ex.Message); }
+                if (System.IO.File.Exists(@"C:\qslog\log.txt")) { _log.WriteLine(System.IO.File.ReadAllText(@"C:\qslog\log.txt")); System.IO.File.Delete(@"C:\qslog\log.txt"); }
             }
-            _log.WriteLine(Run("powershell.exe", "-NoProfile -Command \"Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-CodeIntegrity/Operational','Microsoft-Windows-Audio/Operational','Application','System';StartTime=(Get-Date).AddMinutes(-3)} -MaxEvents 60 | ? { $_.ProviderName -match 'Audio|CodeInt|Error' -or $_.Message -match 'audiodg' } | select -First 25 | % { $_.ProviderName+' '+$_.Id+' '+$_.Message }\""));
-            _log.WriteLine(Run("cmd.exe", "/c ver & tasklist /fi \"imagename eq audiodg.exe\""));
             BoostModule.Uninstall();
         }
     }
