@@ -59,7 +59,11 @@ namespace QuickSound.Tests
             Play(0.25, test => Assert.InRange(Peak(test), 0.24f, 0.26f));
 
             // An output whose driver already has a single effect: here our own module, so that hearing it twice proves that it is kept.
-            Change(device, @"\FxProperties", key => key.SetValue("{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},5", Id));
+            Change(device, @"\FxProperties", key =>
+            {
+                key.SetValue("{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},5", Id);
+                key.SetValue("{d3993a3f-99c2-4402-b5ec-a92a0367664b},5", new[] { "{C18E2F7E-933D-4965-B7D1-1EEF228D2AF3}" });
+            });
             before = Describe(device);
             BoostModule.Install();
             try

@@ -169,6 +169,7 @@ namespace QuickSound.Audio
                         var single = List(effects, Effect + from);
                         if (single.Length > 0) Add(Effect + to, single);
                     }
+                    if (isOld && effects.GetValue(Effect + 13) != null && effects.GetValue(Modes + 5) == null) Add(Modes + 5, new[] { NormalMode }); // the first generation had no modes
                 }
                 var list = List(effects, Ours).Concat(new[] { Id }).ToArray();
                 if (effects.GetValue(Ours) == null) Add(Ours, list);
