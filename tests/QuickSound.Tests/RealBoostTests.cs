@@ -14,7 +14,7 @@ namespace QuickSound.Tests
     [Collection("Real sound")]
     public class RealBoostTests
     {
-        private const string Outputs = @"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\";
+        internal const string Outputs = @"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\";
         private const string Id = "{BD9C1C32-6C3F-4B1C-9E0D-5F2A7E9B41D6}";
         private readonly ITestOutputHelper _log;
 
@@ -96,7 +96,7 @@ namespace QuickSound.Tests
             Assert.InRange(peak, level * 0.97f, level * 1.03f);
         }
 
-        private static float Peak(IMicTest test)
+        internal static float Peak(IMicTest test)
         {
             Thread.Sleep(700);
             test.TakePeak();
@@ -105,7 +105,7 @@ namespace QuickSound.Tests
             return test.TakePeak();
         }
 
-        private static void Play(double level, Action<IMicTest> action)
+        internal static void Play(double level, Action<IMicTest> action)
         {
             string file = Path.Combine(Path.GetTempPath(), "quicksound-boost.wav");
             using (var tone = File.Create(file)) RealSoundTests.Tone(level).CopyTo(tone);
