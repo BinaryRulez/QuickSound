@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -38,7 +37,7 @@ namespace QuickSound.UI
         private readonly Slider _boost;
         private readonly FlatButton _boostSetUp;
         private readonly Timer _boostDelay = new Timer { Interval = 150 };
-        private BoostState _boostState;
+        private bool _boostBusy;
 
         private readonly Label _micBoostTitle, _micBoostText;
         private readonly List<FlatButton> _micBoosts = new List<FlatButton>();
@@ -116,7 +115,7 @@ namespace QuickSound.UI
                 _boostDelay.Start(); // each change rewrites a file: only once the slider rests
             };
             _boostDelay.Tick += (s, e) => ApplyBoost();
-            _boostText = AddLabel(output, _small, Theme.Muted, Pad, 88, Inner - 150, 36);
+            _boostText = AddLabel(output, _small, Theme.Muted, Pad, 86, Inner - 150, 48);
             _boostSetUp = Add(output, new FlatButton(zoom) { Font = _normal }, W - Pad - 140, 90, 140, 32);
             _boostSetUp.Click += (s, e) => SetUpBoost();
             AddList(output, Flow.Output, 138);
@@ -326,32 +325,29 @@ namespace QuickSound.UI
 
         private void ShowBoost()
         {
-            _boostState = _sound.GetBoostState();
-            bool ready = _boostState == BoostState.Ready;
+            var state = _sound.GetBoostState();
+            bool ready = state == BoostState.Ready;
             _boost.Visible = _boostValue.Visible = ready;
-            _boostText.Visible = _boostSetUp.Visible = !ready;
-            SetText(_boostText, _boostState == BoostState.NotInstalled
-                ? T("Pour dépasser 100 %, il faut Equalizer APO (gratuit), une seule fois.", "Going above 100% takes Equalizer APO (free), once.")
-                : T("Equalizer APO n'est pas activé pour cette sortie.", "Equalizer APO is not enabled for this output."));
-            SetText(_boostSetUp, _boostState == BoostState.NotInstalled ? T("Télécharger", "Download") : T("Activer", "Enable"));
+            _boostText.Visible = !ready;
+            _boostSetUp.Visible = !ready && (_boostBusy || state != BoostState.Impossible);
+            _boostSetUp.Enabled = !_boostBusy;
+            SetText(_boostText,
+                _boostBusy ? T("Le son se coupe quelques secondes.", "The sound stops for a few seconds.")
+                : state == BoostState.NotInstalled ? T("Ajoute un module à Windows, qui n'exigera plus de modules audio signés par Microsoft.", "Adds a module to Windows, which will no longer require audio modules signed by Microsoft.")
+                : state == BoostState.NotOnThisDevice ? T("Le boost n'est pas encore activé sur cette sortie.", "The boost is not on for this output yet.")
+                : T("Impossible sur cette sortie.", "Not possible on this output."));
+            SetText(_boostSetUp, _boostBusy ? T("En cours…", "Working…") : state == BoostState.NotInstalled ? T("Installer", "Install") : T("Activer", "Turn on"));
         }
 
-        private void SetUpBoost()
+        private async void SetUpBoost()
         {
-            try
-            {
-                if (_boostState == BoostState.NotOnThisDevice)
-                {
-                    SoundBoost.ChooseDevices();
-                    return;
-                }
-                string text = T(
-                    "1. Lance le fichier téléchargé.\n2. Dans la fenêtre d'Equalizer APO, coche ta sortie audio.\n3. Redémarre le PC.\n\nLe réglage du boost apparaît ensuite ici.\n\nTélécharger maintenant ?",
-                    "1. Run the downloaded file.\n2. In the Equalizer APO window, tick your audio output.\n3. Restart the PC.\n\nThe boost setting then appears here.\n\nDownload now?");
-                if (MessageBox.Show(this, text, "Equalizer APO", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-                    Process.Start(new ProcessStartInfo(SoundBoost.DownloadPage) { UseShellExecute = true })?.Dispose();
-            }
-            catch (System.ComponentModel.Win32Exception) { } // administrator rights refused, or no browser
+            _boostBusy = true;
+            ShowBoost();
+            await _sound.InstallBoost();
+            _boostBusy = false;
+            if (IsDisposed) return;
+            _sound.SetBoost(_boost.Value);
+            RefreshAll();
         }
 
         private void ApplyBoost()

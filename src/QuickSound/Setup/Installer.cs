@@ -157,19 +157,20 @@ namespace QuickSound.Setup
                 return ExitCodes.InstanceStillRunning;
             }
 
-            RemoveInstallation();
+            RemoveInstallation(silent);
             if (!silent) ShowInfo(DoneText);
             return ExitCodes.Success;
         }
 
         /// <summary>Removes everything the installer created, and the settings.</summary>
-        public static void RemoveInstallation()
+        public static void RemoveInstallation(bool silent)
         {
             DisableAutostart();
             try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKeyPath, false); } catch { }
             try { if (File.Exists(ShortcutPath)) File.Delete(ShortcutPath); } catch { }
             Settings.DeleteAll();
-            SoundBoost.Remove();
+            SoundBoost.LeaveEqualizerApo();
+            if (!silent && BoostModule.IsInstalled) SoundBoost.Uninstall(); // asks for administrator rights
             DeleteInstallDirectory();
         }
 

@@ -60,6 +60,16 @@ Assert-True ($entry.UninstallString -like '*QuickSound.exe*--uninstall*') 'Insta
 Assert-True ((Get-RunValue) -like '*QuickSound.exe*--autostart*') 'starts with the session'
 Assert-True (Test-Path $shortcut) 'Start menu shortcut'
 
+# ---------------------------------------------------------------- sound boost (the app runs these two as administrator)
+$module = Join-Path $env:ProgramFiles 'QuickSound\SoundBoost1.dll'
+$code = Invoke-AndWait $installedExe @('--boost-on', '--silent')
+Assert-True ($code -eq 0 -and (Test-Path $module)) "sound module installed (got $code)"
+Assert-True ((Get-Service AudioSrv).Status -eq 'Running') 'sound of Windows running again'
+$code = Invoke-AndWait $installedExe @('--boost-off', '--silent')
+Assert-True ($code -eq 0 -and -not (Test-Path (Split-Path $module))) "sound module removed (got $code)"
+Assert-True (-not (Test-Path 'HKLM:\SOFTWARE\QuickSound')) 'its settings removed'
+Assert-True ($null -eq (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Audio').DisableProtectedAudioDG) 'signature check of Windows restored'
+
 # ---------------------------------------------------------------- start
 Start-Process -FilePath $installedExe
 Start-Sleep -Seconds 6

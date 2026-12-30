@@ -31,19 +31,23 @@ Rien n'est enregistré. Le micro est fermé dès que le test s'arrête ou que la
 
 ## Boost du son
 
-Windows ne sait pas dépasser 100 %. QuickSound passe par [Equalizer APO](https://sourceforge.net/projects/equalizerapo/), gratuit et libre, à installer une fois :
+Windows ne sait pas dépasser 100 %. QuickSound contient donc son propre petit module audio, sans programme tiers ni téléchargement :
 
-1. Dans la page Sortie, clique sur « Télécharger » et lance le fichier.
-2. Dans la fenêtre d'Equalizer APO, coche ta sortie audio.
-3. Redémarre le PC.
+1. Dans la page Sortie, clique sur « Installer ».
+2. Réponds « Oui » quand Windows demande les droits administrateur. Le son se coupe quelques secondes.
 
-Le boost va ensuite de 100 à 300 % (+9,5 dB). Un son déjà fort peut saturer.
+Le boost va ensuite de 100 à 300 %. Le son est retenu juste sous le maximum : un son déjà fort gagne donc moins, mais ne grésille pas. Le boost s'arrête quand on quitte QuickSound.
 
-Tes réglages d'Equalizer APO sont gardés : QuickSound ajoute seulement une ligne `Include: QuickSound.txt` à `config.txt`. L'exemple livré avec Equalizer APO, qui baisse le son de 6 dB, est désactivé s'il n'a pas été modifié. Le boost s'arrête quand on quitte QuickSound.
+- **Ce que ça change dans Windows** : sans signature de Microsoft, un module audio n'est accepté que si cette vérification est désactivée (`DisableProtectedAudioDG`). Elle l'est alors pour tous les modules audio, et certains contenus protégés contre la copie pourraient refuser de jouer.
+- **Une nouvelle sortie** (casque branché plus tard, pilote réinstallé) : un clic sur « Activer ».
+- **Tout remettre comme avant** : clic droit sur l'icône, « Retirer le boost du son… ». La désinstallation de QuickSound le propose aussi, sauf en mode silencieux.
+- **Si tu utilisais Equalizer APO** pour la version 1.0.0 : QuickSound n'en a plus besoin et y retire son réglage. Tu peux le désinstaller.
+
+Le boost demande un Windows 64 bits sur processeur Intel ou AMD.
 
 ## Installer ou mettre à jour
 
-Windows 10 (1903 ou plus récent) ou 11, sans droits administrateur. Dans PowerShell :
+Windows 10 (1903 ou plus récent) ou 11, sans droits administrateur (sauf pour le boost). Dans PowerShell :
 
 ```powershell
 irm https://raw.githubusercontent.com/BinaryRulez/QuickSound/main/install.ps1 | iex
@@ -58,6 +62,7 @@ Pour le retirer : Paramètres > Applications > Applications installées.
 ## Compiler
 
 ```
+powershell build/build-module.ps1   # le module du boost, avec les outils C++ de Visual Studio
 dotnet build QuickSound.sln -c Release
 dotnet test QuickSound.sln -c Release
 ```

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading.Tasks;
 using QuickSound.Audio;
 
 namespace QuickSound.Tests
@@ -62,6 +63,11 @@ namespace QuickSound.Tests
         public void SetAppMuted(string key, bool muted) => Programs.Single(p => p.Key == key).Muted = muted;
         public BoostState GetBoostState() => State;
         public void SetBoost(int percent) => SoundBoost = percent;
+        public Task InstallBoost()
+        {
+            State = BoostState.Ready;
+            return Task.CompletedTask;
+        }
         public IMicTest StartMicTest() => Test = new FakeTest();
 
         internal sealed class FakeTest : IMicTest

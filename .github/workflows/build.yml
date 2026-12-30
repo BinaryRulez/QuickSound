@@ -39,6 +39,10 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           Write-Host "Version $version"
 
+      - name: Build the sound module
+        shell: pwsh
+        run: ./build/build-module.ps1
+
       - name: Build
         run: dotnet build QuickSound.sln --configuration Release
 
@@ -50,23 +54,9 @@ jobs:
           git -C "$env:RUNNER_TEMP\sound" checkout --quiet 19599c3a177e6420c061a473b5aa63d1bc73c925
           & "$env:RUNNER_TEMP\sound\windows\setup_sound.ps1"
 
-      # Only its sound engine, to check that the boost it is given is the boost it applies.
-      - name: Unpack Equalizer APO
-        shell: pwsh
-        run: |
-          $dir = "$env:RUNNER_TEMP\apo"
-          curl.exe -sSL --fail --retry 3 -o "$env:RUNNER_TEMP\apo.exe" https://sourceforge.net/projects/equalizerapo/files/1.4.2/EqualizerAPO-x64-1.4.2.exe/download
-          7z x "$env:RUNNER_TEMP\apo.exe" "-o$dir" -y | Out-Null
-          Get-ChildItem $dir -Recurse -File | Select-Object -ExpandProperty FullName
-          New-Item 'HKLM:\SOFTWARE\EqualizerAPO' -Force | Out-Null
-          Set-ItemProperty 'HKLM:\SOFTWARE\EqualizerAPO' InstallPath $dir
-          Set-ItemProperty 'HKLM:\SOFTWARE\EqualizerAPO' ConfigPath "$dir\config"
-          Set-ItemProperty 'HKLM:\SOFTWARE\EqualizerAPO' EnableTrace 'false'
-
       - name: Tests
         env:
           QUICKSOUND_VIRTUAL_CABLE: '1'
-          QUICKSOUND_EQUALIZER_APO: ${{ runner.temp }}\apo
           QUICKSOUND_PICTURES: ${{ runner.temp }}\pictures
         run: dotnet test QuickSound.sln --configuration Release --no-build --logger "console;verbosity=detailed"
 

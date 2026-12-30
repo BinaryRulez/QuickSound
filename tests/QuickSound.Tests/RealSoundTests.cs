@@ -18,6 +18,7 @@ namespace QuickSound.Tests
     /// The real Windows audio service. Only runs where QUICKSOUND_VIRTUAL_CABLE is set, with VB-CABLE installed:
     /// what is played on its output comes back on its microphone.
     /// </summary>
+    [Collection("Real sound")]
     public class RealSoundTests
     {
         private static readonly bool HasCable = Environment.GetEnvironmentVariable("QUICKSOUND_VIRTUAL_CABLE") == "1";
@@ -141,7 +142,7 @@ namespace QuickSound.Tests
             return peak;
         }
 
-        private static Stream Tone(double level)
+        internal static Stream Tone(double level)
         {
             const int Rate = 48000;
             var stream = new MemoryStream();
