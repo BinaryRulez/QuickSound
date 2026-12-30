@@ -106,7 +106,7 @@ class Module final : public IAudioProcessingObject, public IAudioProcessingObjec
         return SUCCEEDED(type->GetUncompressedAudioFormat(&format)) && format.guidFormatType == FloatFormat && format.dwBytesPerSampleContainer == sizeof(float);
     }
 
-    static HRESULT Check(IAudioMediaType* other, IAudioMediaType* asked, IAudioMediaType** supported)
+    HRESULT Check(IAudioMediaType* other, IAudioMediaType* asked, IAudioMediaType** supported)
     {
         if (!asked || !supported) return E_POINTER;
         UNCOMPRESSEDAUDIOFORMAT x = {}, y = {}; asked->GetUncompressedAudioFormat(&x); if (other) other->GetUncompressedAudioFormat(&y); Log("Format asked %s %lu ch %lu b %.0f, other %s %lu ch %lu b %.0f", G(x.guidFormatType), x.dwSamplesPerFrame, x.dwBytesPerSampleContainer, x.fFramesPerSecond, G(y.guidFormatType), y.dwSamplesPerFrame, y.dwBytesPerSampleContainer, y.fFramesPerSecond);
@@ -116,6 +116,7 @@ class Module final : public IAudioProcessingObject, public IAudioProcessingObjec
         if (Usable(asked, a) && (!other || (hasOther && a.dwSamplesPerFrame == b.dwSamplesPerFrame && a.fFramesPerSecond == b.fFramesPerSecond)))
         {
             (*supported = asked)->AddRef();
+            _channels = a.dwSamplesPerFrame; // Windows asks for it before it starts the sound
             return S_OK;
         }
         if (!hasOther) return APOERR_FORMAT_NOT_SUPPORTED;
@@ -139,10 +140,11 @@ public:
 
     // ---- IAudioProcessingObject ----
 
-    STDMETHODIMP Reset() override { return S_OK; }
+    STDMETHODIMP Reset() override { Log("Reset"); return S_OK; }
 
     STDMETHODIMP GetLatency(HNSTIME* time) override
     {
+        Log("Latency");
         if (!time) return E_POINTER;
         *time = 0;
         return S_OK;
@@ -157,7 +159,7 @@ public:
         if (!properties) return E_OUTOFMEMORY;
         memset(properties, 0, sizeof *properties);
         properties->clsid = ModuleId;
-        properties->Flags = APO_FLAG_DEFAULT;
+        properties->Flags = static_cast<APO_FLAG>(APO_FLAG_DEFAULT | APO_FLAG_INPLACE);
         wcscpy_s(properties->szFriendlyName, L"QuickSound");
         properties->u32MajorVersion = 1;
         properties->u32MinInputConnections = properties->u32MaxInputConnections = 1;
@@ -170,10 +172,11 @@ public:
 
     STDMETHODIMP Initialize(UINT32 n, BYTE*) override { Log("Initialize %u", n); return S_OK; }
     STDMETHODIMP IsInputFormatSupported(IAudioMediaType* output, IAudioMediaType* asked, IAudioMediaType** supported) override { return Check(output, asked, supported); }
-    STDMETHODIMP IsOutputFormatSupported(IAudioMediaType* input, IAudioMediaType* asked, IAudioMediaType** supported) override { return Check(input, asked, supported); }
+    STDMETHODIMP IsOutputFormatSupported(IAudioMediaType* input, IAudioMediaType* asked, IAudioMediaType** supported) override { Log("(output)"); return Check(input, asked, supported); }
 
     STDMETHODIMP GetInputChannelCount(UINT32* count) override
     {
+        Log("Channels %u", _channels);
         if (!count) return E_POINTER;
         *count = _channels;
         return S_OK;
@@ -216,8 +219,8 @@ public:
 
     // ---- IAudioProcessingObjectRT: called about a hundred times a second, must never wait ----
 
-    STDMETHODIMP_(UINT32) CalcInputFrames(UINT32 frames) override { return frames; }
-    STDMETHODIMP_(UINT32) CalcOutputFrames(UINT32 frames) override { return frames; }
+    STDMETHODIMP_(UINT32) CalcInputFrames(UINT32 frames) override { if (!(_seen & 256)) Log("CalcIn"); _seen |= 256; return frames; }
+    STDMETHODIMP_(UINT32) CalcOutputFrames(UINT32 frames) override { if (!(_seen & 512)) Log("CalcOut"); _seen |= 512; return frames; }
 
     STDMETHODIMP_(void) APOProcess(UINT32, APO_CONNECTION_PROPERTY** in, UINT32, APO_CONNECTION_PROPERTY** out) override
     {
