@@ -73,7 +73,7 @@ namespace QuickSound.Tests
             }
             finally { BoostModule.Uninstall(); }
             Assert.Equal(before, Describe(device));
-            Change(device, "", key => key.DeleteSubKeyTree("FxProperties"));
+            Change(device, @"\FxProperties", Empty);
 
             // A list of a driver, and an output on which the user has turned the effects off.
             Change(device, @"\FxProperties", key =>
@@ -86,7 +86,12 @@ namespace QuickSound.Tests
             _log.WriteLine("With a list:\n" + Describe(device));
             BoostModule.Uninstall();
             Assert.Equal(before, Describe(device));
-            Change(device, "", key => key.DeleteSubKeyTree("FxProperties"));
+            Change(device, @"\FxProperties", Empty);
+        }
+
+        private static void Empty(RegistryKey key)
+        {
+            foreach (string name in key.GetValueNames()) key.DeleteValue(name);
         }
 
         private static void Change(string device, string path, Action<RegistryKey> action)

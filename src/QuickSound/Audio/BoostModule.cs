@@ -145,9 +145,7 @@ namespace QuickSound.Audio
         {
             if (IsOn(device)) return;
             string path = OutputsKey + "\\" + device;
-            bool isNew;
-            using (var effects = Open(path + @"\FxProperties")) isNew = effects == null;
-            using (var effects = OpenProtected(path + @"\FxProperties"))
+            using (var effects = OpenProtected(path + @"\FxProperties")) // an empty one is the same as none
             using (var own = Registry.LocalMachine.CreateSubKey(DevicesKey + "\\" + device))
             {
                 var added = new List<string>(own.GetValue("Added") as string[] ?? new string[0]);
@@ -158,7 +156,6 @@ namespace QuickSound.Audio
                     effects.SetValue(name, value, RegistryValueKind.MultiString);
                 }
 
-                if (isNew) own.SetValue("NewKey", 1, RegistryValueKind.DWord);
                 bool hasLists = new[] { 13, 14, 15 }.Any(stage => effects.GetValue(Effect + stage) != null);
                 if (!hasLists)
                 {
@@ -189,18 +186,14 @@ namespace QuickSound.Audio
             using (var output = Open(path)) if (output == null) return; // no longer exists
             using (var own = Open(DevicesKey + "\\" + device))
             {
-                bool isOn = IsOn(device), isEmpty;
-                if (!isOn) return; // a new driver has already put its own effects back
+                if (!IsOn(device)) return; // a new driver has already put its own effects back
                 using (var effects = OpenProtected(path + @"\FxProperties"))
                 {
                     foreach (string name in own.GetValue("Added") as string[] ?? new string[0]) effects.DeleteValue(name, false);
                     var list = List(effects, Ours);
                     if (list.Any(IsOurs)) effects.SetValue(Ours, list.Where(id => !IsOurs(id)).ToArray(), RegistryValueKind.MultiString);
                     if (own.GetValue("EffectsOff") is int off) effects.SetValue(EffectsOff, off, RegistryValueKind.DWord);
-                    isEmpty = effects.ValueCount == 0 && effects.SubKeyCount == 0;
                 }
-                if (isEmpty && own.GetValue("NewKey") != null)
-                    using (var output = OpenProtected(path)) output.DeleteSubKey("FxProperties", false);
             }
         }
 
