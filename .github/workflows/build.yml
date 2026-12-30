@@ -58,7 +58,7 @@ jobs:
         env:
           QUICKSOUND_VIRTUAL_CABLE: '1'
           QUICKSOUND_PICTURES: ${{ runner.temp }}\pictures
-        run: dotnet test QuickSound.sln --configuration Release --no-build --filter Probe --logger "console;verbosity=detailed"
+        run: dotnet test QuickSound.sln --configuration Release --no-build --logger "console;verbosity=detailed"
 
       - name: Pictures in the log
         if: always()

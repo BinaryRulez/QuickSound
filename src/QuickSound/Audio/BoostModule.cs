@@ -28,10 +28,11 @@ namespace QuickSound.Audio
 
         // The effects of an output, named by Windows in three generations. Up to Windows 8: 1 and 2. Since: 5, 6 and 7, one for each stage
         // (stream, mode, endpoint). Since Windows 10: 13, 14 and 15, the same stages, each with a list instead of a single effect.
+        // Ours goes at the end of the second one: Windows skips the third one on some outputs, a virtual cable for instance.
         private const string Effect = "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},", Modes = "{d3993a3f-99c2-4402-b5ec-a92a0367664b},";
+        private const string Ours = Effect + "14", OurModes = Modes + "6";
         private const string NormalMode = "{C18E2F7E-933D-4965-B7D1-1EEF228D2AF3}";
         private const string EffectsOff = "{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5";
-        private const string CombinedBluetooth = "{b3f8fa53-0004-438e-9003-51a46e139bfc},41"; // Windows 11: such an output has no endpoint stage
 
         private static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "QuickSound");
         private static string Library => Path.Combine(Folder, FileName);
@@ -55,7 +56,7 @@ namespace QuickSound.Audio
         public static bool IsOn(string device)
         {
             using (var effects = Open(OutputsKey + "\\" + device + @"\FxProperties"))
-                return effects != null && new[] { 14, 15 }.Any(stage => Contains(List(effects, Effect + stage)));
+                return effects != null && List(effects, Ours).Any(IsOurs);
         }
 
         /// <summary>What the module applies. Any user may change it.</summary>
@@ -144,9 +145,8 @@ namespace QuickSound.Audio
         {
             if (IsOn(device)) return;
             string path = OutputsKey + "\\" + device;
-            bool isNew, combined;
+            bool isNew;
             using (var effects = Open(path + @"\FxProperties")) isNew = effects == null;
-            using (var properties = Open(path + @"\Properties")) combined = properties?.GetValue(CombinedBluetooth) != null;
             using (var effects = OpenProtected(path + @"\FxProperties"))
             using (var own = Registry.LocalMachine.CreateSubKey(DevicesKey + "\\" + device))
             {
@@ -170,12 +170,10 @@ namespace QuickSound.Audio
                         if (single.Length > 0) Add(Effect + to, single);
                     }
                 }
-                int last = combined ? 14 : 15;
-                string name = Effect + last, modes = Modes + (last - 8);
-                var list = List(effects, name).Concat(new[] { Id }).ToArray();
-                if (effects.GetValue(name) == null || added.Contains(name)) Add(name, list);
-                else effects.SetValue(name, list, RegistryValueKind.MultiString);
-                if (effects.GetValue(modes) == null) Add(modes, new[] { NormalMode });
+                var list = List(effects, Ours).Concat(new[] { Id }).ToArray();
+                if (effects.GetValue(Ours) == null) Add(Ours, list);
+                else effects.SetValue(Ours, list, RegistryValueKind.MultiString);
+                if (effects.GetValue(OurModes) == null) Add(OurModes, new[] { NormalMode });
                 if (effects.GetValue(EffectsOff) is int off && off != 0)
                 {
                     own.SetValue("EffectsOff", off, RegistryValueKind.DWord);
@@ -195,11 +193,8 @@ namespace QuickSound.Audio
                 using (var effects = OpenProtected(path + @"\FxProperties"))
                 {
                     foreach (string name in own.GetValue("Added") as string[] ?? new string[0]) effects.DeleteValue(name, false);
-                    foreach (string name in new[] { Effect + 14, Effect + 15 })
-                    {
-                        var list = List(effects, name);
-                        if (Contains(list)) effects.SetValue(name, list.Where(id => !IsOurs(id)).ToArray(), RegistryValueKind.MultiString);
-                    }
+                    var list = List(effects, Ours);
+                    if (list.Any(IsOurs)) effects.SetValue(Ours, list.Where(id => !IsOurs(id)).ToArray(), RegistryValueKind.MultiString);
                     if (own.GetValue("EffectsOff") is int off) effects.SetValue(EffectsOff, off, RegistryValueKind.DWord);
                     isEmpty = effects.ValueCount == 0 && effects.SubKeyCount == 0;
                 }
@@ -215,7 +210,6 @@ namespace QuickSound.Audio
         }
 
         private static bool IsOurs(string id) => string.Equals(id, Id, StringComparison.OrdinalIgnoreCase);
-        private static bool Contains(string[] list) => list.Any(IsOurs);
 
         /// <summary>Stops the sound of Windows meanwhile: its engine keeps the module open, and only reads the effects when it starts.</summary>
         private static void WithoutSound(Action action)

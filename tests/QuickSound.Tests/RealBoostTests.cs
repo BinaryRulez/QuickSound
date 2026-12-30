@@ -14,7 +14,7 @@ namespace QuickSound.Tests
     [Collection("Real sound")]
     public class RealBoostTests
     {
-        internal const string Outputs = @"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\";
+        private const string Outputs = @"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\";
         private const string Id = "{BD9C1C32-6C3F-4B1C-9E0D-5F2A7E9B41D6}";
         private readonly ITestOutputHelper _log;
 
@@ -71,16 +71,18 @@ namespace QuickSound.Tests
             Assert.Equal(before, Describe(device));
             Change(device, "", key => key.DeleteSubKeyTree("FxProperties"));
 
-            // A Bluetooth headset, for Windows 11.
-            const string Combined = "{b3f8fa53-0004-438e-9003-51a46e139bfc},41";
-            Change(device, @"\Properties", key => key.SetValue(Combined, 1));
-            BoostModule.Install();
-            try { Play(0.25, test => Expect(sound, test, 150, 0.375f)); }
-            finally
+            // A list of a driver, and an output on which the user has turned the effects off.
+            Change(device, @"\FxProperties", key =>
             {
-                BoostModule.Uninstall();
-                Change(device, @"\Properties", key => key.DeleteValue(Combined));
-            }
+                key.SetValue("{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},14", new[] { Id.Replace("BD9C", "0000") }); // unknown to Windows, which must go on without it
+                key.SetValue("{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5", 1);
+            });
+            before = Describe(device);
+            BoostModule.Install();
+            _log.WriteLine("With a list:\n" + Describe(device));
+            BoostModule.Uninstall();
+            Assert.Equal(before, Describe(device));
+            Change(device, "", key => key.DeleteSubKeyTree("FxProperties"));
         }
 
         private static void Change(string device, string path, Action<RegistryKey> action)
@@ -96,7 +98,7 @@ namespace QuickSound.Tests
             Assert.InRange(peak, level * 0.97f, level * 1.03f);
         }
 
-        internal static float Peak(IMicTest test)
+        private static float Peak(IMicTest test)
         {
             Thread.Sleep(700);
             test.TakePeak();
@@ -105,7 +107,7 @@ namespace QuickSound.Tests
             return test.TakePeak();
         }
 
-        internal static void Play(double level, Action<IMicTest> action)
+        private static void Play(double level, Action<IMicTest> action)
         {
             string file = Path.Combine(Path.GetTempPath(), "quicksound-boost.wav");
             using (var tone = File.Create(file)) RealSoundTests.Tone(level).CopyTo(tone);
