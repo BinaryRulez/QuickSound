@@ -61,7 +61,7 @@ namespace QuickSound.Audio
         /// <summary>What the module applies. Any user may change it.</summary>
         public static void Set(int percent)
         {
-            using (var key = Registry.LocalMachine.OpenSubKey(BoostKey, RegistryKeyPermissionCheck.ReadSubTree, RegistryRights.SetValue | RegistryRights.QueryValues))
+            using (var key = Registry.LocalMachine.OpenSubKey(BoostKey, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.SetValue | RegistryRights.QueryValues))
                 key?.SetValue("Percent", percent, RegistryValueKind.DWord);
         }
 

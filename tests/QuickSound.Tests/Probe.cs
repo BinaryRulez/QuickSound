@@ -38,10 +38,10 @@ namespace QuickSound.Tests
                 ("none", k => { }),
                 ("legacy 5", k => { k.SetValue(E + 5, Id); k.SetValue(M + 5, new[] { N }); }),
                 ("legacy 6", k => { k.SetValue(E + 6, Id); k.SetValue(M + 6, new[] { N }); }),
-                ("none", k => { }),
                 ("legacy 7", k => { k.SetValue(E + 7, Id); k.SetValue(M + 7, new[] { N }); }),
                 ("list 13", k => { k.SetValue(E + 13, new[] { Id }); k.SetValue(M + 5, new[] { N }); }),
                 ("list 14", k => { k.SetValue(E + 14, new[] { Id }); k.SetValue(M + 6, new[] { N }); }),
+                ("none", k => { }),
                 ("list 15", k => { k.SetValue(E + 15, new[] { Id }); k.SetValue(M + 7, new[] { N }); }),
             };
             foreach (var (name, set) in tries)
@@ -49,12 +49,13 @@ namespace QuickSound.Tests
                 using (var outputs = Registry.LocalMachine.OpenSubKey(RealBoostTests.Outputs))
                     foreach (string device in outputs.GetSubKeyNames())
                     {
-                        using (var k = BoostModule.OpenProtected(RealBoostTests.Outputs + device)) k.DeleteSubKeyTree("FxProperties", false);
-                        using (var k = BoostModule.OpenProtected(RealBoostTests.Outputs + device + @"\FxProperties")) set(k);
+                        
+                        using (var k = BoostModule.OpenProtected(RealBoostTests.Outputs + device + @"\FxProperties")) { foreach (string v in k.GetValueNames()) k.DeleteValue(v); set(k); }
                     }
                 Run("powershell.exe", "-NoProfile -Command Restart-Service AudioSrv -Force");
                 try
                 {
+                    using (var k = Registry.LocalMachine.OpenSubKey(RealBoostTests.Outputs + sound.Devices(Flow.Output).Single(d => d.IsDefault).Id.Split('.').Last() + @"\FxProperties")) _log.WriteLine("has " + string.Join(" ", k.GetValueNames()));
                     RealBoostTests.Play(0.25, test => _log.WriteLine(name + ": " + RealBoostTests.Peak(test)));
                 }
                 catch (Exception ex) { _log.WriteLine(name + ": " + ex.Message); }
