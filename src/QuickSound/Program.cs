@@ -30,6 +30,9 @@ namespace QuickSound
             Settings settings = Settings.Load();
             Texts.Use(settings.Language);
 
+            if (command.BoostOn || command.BoostOff)
+                return ChangeBoost(command);
+
             if (command.Uninstall)
                 return Installer.Uninstall(command.Silent);
 
@@ -37,6 +40,22 @@ namespace QuickSound
                 return Installer.Install(command.Silent, launch: !command.NoLaunch);
 
             return RunTray(settings, command.Autostart);
+        }
+
+        static int ChangeBoost(CommandLine command)
+        {
+            try
+            {
+                if (command.BoostOn) BoostModule.Install();
+                else BoostModule.Uninstall();
+                return ExitCodes.Success;
+            }
+            catch (Exception ex)
+            {
+                if (!command.Silent) MessageBox.Show(Texts.T("Le boost du son n'a pas pu être changé.", "The sound boost could not be changed.") + "\n\n" + ex.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                else Console.Error.WriteLine(ex);
+                return ExitCodes.Error;
+            }
         }
 
         static int RunTray(Settings settings, bool startedAtLogon)

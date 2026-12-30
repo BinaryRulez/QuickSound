@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Threading.Tasks;
 
 namespace QuickSound.Audio
 {
@@ -32,7 +33,7 @@ namespace QuickSound.Audio
         public float Current;
     }
 
-    internal enum BoostState { NotInstalled, NotOnThisDevice, Ready }
+    internal enum BoostState { Impossible, NotInstalled, NotOnThisDevice, Ready }
 
     internal interface IMicTest : IDisposable
     {
@@ -68,6 +69,8 @@ namespace QuickSound.Audio
 
         BoostState GetBoostState();
         void SetBoost(int percent);
+        /// <summary>Installs what the boost needs, or turns it on for new outputs. Windows asks for administrator rights.</summary>
+        Task InstallBoost();
 
         IMicTest StartMicTest();
     }

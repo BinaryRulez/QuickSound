@@ -10,12 +10,15 @@ namespace QuickSound
     /// <item><c>--silent</c>: no message boxes (scripts, CI). Errors are reported through the exit code.</item>
     /// <item><c>--no-launch</c>: with <c>--install</c>, do not start the app afterwards.</item>
     /// <item><c>--autostart</c>: used by the logon entry; starts without opening the window.</item>
+    /// <item><c>--boost-on</c>, <c>--boost-off</c>: used by the app to run itself as administrator; put the sound module in Windows, or take it out.</item>
     /// </list>
     /// </summary>
     internal sealed class CommandLine
     {
         public bool Install { get; private set; }
         public bool Uninstall { get; private set; }
+        public bool BoostOn { get; private set; }
+        public bool BoostOff { get; private set; }
         public bool Silent { get; private set; }
         public bool NoLaunch { get; private set; }
         public bool Autostart { get; private set; }
@@ -29,6 +32,8 @@ namespace QuickSound
                 {
                     case "install": result.Install = true; break;
                     case "uninstall": result.Uninstall = true; break;
+                    case "boost-on": result.BoostOn = true; break;
+                    case "boost-off": result.BoostOff = true; break;
                     case "silent":
                     case "quiet": result.Silent = true; break;
                     case "no-launch":

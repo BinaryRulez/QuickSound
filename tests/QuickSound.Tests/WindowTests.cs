@@ -73,6 +73,20 @@ namespace QuickSound.Tests
         }, zoom);
 
         [Fact]
+        public void One_click_installs_the_boost() => InWindow((window, sound) =>
+        {
+            sound.State = BoostState.NotInstalled;
+            window.RefreshAll();
+            var install = Button(window, "Installer");
+            install.PerformClick();
+            Application.DoEvents();
+            Assert.False(install.Visible);
+            sound.State = BoostState.Impossible;
+            window.RefreshAll();
+            Assert.DoesNotContain(Find<FlatButton>(window), b => b.Visible && b == install);
+        });
+
+        [Fact]
         public void A_click_makes_a_device_active() => InWindow((window, sound) =>
         {
             Find<DeviceRow>(window).Single(r => r.Text == "LG ULTRAGEAR").PerformClick();

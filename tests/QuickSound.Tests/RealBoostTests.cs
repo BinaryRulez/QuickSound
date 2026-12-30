@@ -1,54 +1,139 @@
 using System;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
-using System.Text.RegularExpressions;
+using System.Linq;
+using System.Threading;
+using Microsoft.Win32;
 using QuickSound.Audio;
 using Xunit;
 using Xunit.Abstractions;
 
 namespace QuickSound.Tests
 {
-    /// <summary>
-    /// The real Equalizer APO engine, through the program it comes with to try a configuration on a file.
-    /// Only runs where QUICKSOUND_EQUALIZER_APO is its folder, also written in the registry as its installer does.
-    /// </summary>
+    /// <summary>Our module in the real sound engine of Windows: same conditions as <see cref="RealSoundTests"/>, and administrator rights.</summary>
+    [Collection("Real sound")]
     public class RealBoostTests
     {
-        private static readonly string Folder = Environment.GetEnvironmentVariable("QUICKSOUND_EQUALIZER_APO");
+        private const string Outputs = @"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\";
+        private const string Id = "{BD9C1C32-6C3F-4B1C-9E0D-5F2A7E9B41D6}";
         private readonly ITestOutputHelper _log;
 
         public RealBoostTests(ITestOutputHelper log) => _log = log;
 
         [Fact]
-        public void Equalizer_apo_amplifies_by_the_chosen_amount()
+        public void Amplifies_what_is_really_played()
         {
-            if (string.IsNullOrEmpty(Folder)) return;
-            SoundBoost.Set(100);
-            Assert.InRange(Loudest(), 0.5, 0.8); // nothing written yet: its example, which lowers the sound
-            SoundBoost.Set(200);
-            Assert.InRange(Loudest(), 1.95, 2.05);
-            SoundBoost.Set(100);
-            Assert.InRange(Loudest(), 0.97, 1.03);
-            SoundBoost.Remove();
-            Assert.False(File.Exists(Path.Combine(Folder, "config", "QuickSound.txt")));
-            Assert.DoesNotContain("QuickSound", File.ReadAllText(Path.Combine(Folder, "config", "config.txt")));
+            if (Environment.GetEnvironmentVariable("QUICKSOUND_VIRTUAL_CABLE") != "1") return;
+            Assert.True(BoostModule.Exists);
+            var sound = new WindowsSound();
+            foreach (Flow flow in new[] { Flow.Output, Flow.Input })
+            {
+                sound.Use(sound.Devices(flow).First(d => d.Connected && d.Detail.Contains("VB-Audio")));
+                sound.SetVolume(flow, 100);
+                sound.SetMuted(flow, false);
+            }
+            string id = sound.Devices(Flow.Output).Single(d => d.IsDefault).Id, device = id.Substring(id.LastIndexOf('.') + 1);
+            string before = Describe(device);
+            _log.WriteLine("Before:\n" + before);
+            Assert.Equal(BoostState.NotInstalled, sound.GetBoostState());
+
+            BoostModule.Install();
+            try
+            {
+                _log.WriteLine("Installed:\n" + Describe(device));
+                Assert.Equal(BoostState.Ready, sound.GetBoostState());
+                sound.SetBoost(100);
+                Play(0.25, test =>
+                {
+                    ShowEngine();
+                    Expect(sound, test, 100, 0.25f);
+                    Expect(sound, test, 150, 0.375f);
+                    Expect(sound, test, 300, 0.75f);
+                    Expect(sound, test, 100, 0.25f);
+                });
+                Play(0.6, test => Expect(sound, test, 300, 0.99f)); // held below the maximum
+            }
+            finally { BoostModule.Uninstall(); }
+            Assert.Equal(before, Describe(device));
+            Assert.Equal(BoostState.NotInstalled, sound.GetBoostState());
+            Play(0.25, test => Assert.InRange(Peak(test), 0.24f, 0.26f));
+
+            // An output whose driver already has a single effect: here our own module, so that hearing it twice proves that it is kept.
+            Change(device, @"\FxProperties", key => key.SetValue("{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},5", Id));
+            before = Describe(device);
+            BoostModule.Install();
+            try
+            {
+                _log.WriteLine("With the effect of a driver:\n" + Describe(device));
+                Play(0.25, test => Expect(sound, test, 150, 0.5625f));
+            }
+            finally { BoostModule.Uninstall(); }
+            Assert.Equal(before, Describe(device));
+            Change(device, "", key => key.DeleteSubKeyTree("FxProperties"));
+
+            // A Bluetooth headset, for Windows 11.
+            const string Combined = "{b3f8fa53-0004-438e-9003-51a46e139bfc},41";
+            Change(device, @"\Properties", key => key.SetValue(Combined, 1));
+            BoostModule.Install();
+            try { Play(0.25, test => Expect(sound, test, 150, 0.375f)); }
+            finally
+            {
+                BoostModule.Uninstall();
+                Change(device, @"\Properties", key => key.DeleteValue(Combined));
+            }
         }
 
-        /// <summary>The highest level of a sweep of all the frequencies, 1 without any setting.</summary>
-        private double Loudest()
+        private static void Change(string device, string path, Action<RegistryKey> action)
         {
-            var start = new ProcessStartInfo(Path.Combine(Folder, "Benchmark.exe"), "--nopause -l 5 -o \"" + Path.Combine(Path.GetTempPath(), "sweep.wav") + "\"")
+            using (var key = BoostModule.OpenProtected(Outputs + device + path)) action(key);
+        }
+
+        private void Expect(ISound sound, IMicTest test, int percent, float level)
+        {
+            sound.SetBoost(percent);
+            float peak = Peak(test);
+            _log.WriteLine(percent + " %: " + peak);
+            Assert.InRange(peak, level * 0.97f, level * 1.03f);
+        }
+
+        private static float Peak(IMicTest test)
+        {
+            Thread.Sleep(700);
+            test.TakePeak();
+            Thread.Sleep(700);
+            Assert.True(test.Error == null, "" + test.Error);
+            return test.TakePeak();
+        }
+
+        private static void Play(double level, Action<IMicTest> action)
+        {
+            string file = Path.Combine(Path.GetTempPath(), "quicksound-boost.wav");
+            using (var tone = File.Create(file)) RealSoundTests.Tone(level).CopyTo(tone);
+            var player = Process.Start(new ProcessStartInfo("powershell.exe",
+                "-NoProfile -Command \"(New-Object Media.SoundPlayer '" + file + "').PlayLooping(); Start-Sleep 60\"") { UseShellExecute = false, CreateNoWindow = true });
+            try
             {
-                UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true,
-            };
-            using (var process = Process.Start(start))
-            {
-                string text = process.StandardOutput.ReadToEnd();
-                process.WaitForExit();
-                _log.WriteLine(text);
-                return double.Parse(Regex.Match(text, @"Max output level: ([\d.]+)").Groups[1].Value, CultureInfo.InvariantCulture);
+                Thread.Sleep(4000);
+                using (var test = new MicTest()) action(test);
             }
+            finally
+            {
+                player.Kill();
+                player.WaitForExit();
+            }
+        }
+
+        private void ShowEngine()
+        {
+            using (var process = Process.Start(new ProcessStartInfo("tasklist.exe", "/m SoundBoost1.dll") { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true }))
+                _log.WriteLine(process.StandardOutput.ReadToEnd());
+        }
+
+        private static string Describe(string device)
+        {
+            using (var key = Registry.LocalMachine.OpenSubKey(Outputs + device + @"\FxProperties"))
+                return key == null ? "none" : string.Join("\n", key.GetValueNames().OrderBy(n => n).Select(n =>
+                    n + " = " + (key.GetValue(n) is string[] list ? "[" + string.Join(", ", list) + "]" : key.GetValue(n) is byte[] bytes ? BitConverter.ToString(bytes) : key.GetValue(n))));
         }
     }
 }

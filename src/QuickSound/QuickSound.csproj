@@ -18,7 +18,13 @@
   <ItemGroup>
     <Reference Include="System.Drawing" />
     <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.ServiceProcess" />
     <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <!-- The sound module, compiled by build/build-module.ps1. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\SoundBoost\bin\SoundBoost.dll" LogicalName="SoundBoost.dll" Condition="Exists('..\SoundBoost\bin\SoundBoost.dll')" />
   </ItemGroup>
 
   <ItemGroup>

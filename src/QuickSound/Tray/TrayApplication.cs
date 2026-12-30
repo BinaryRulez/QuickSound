@@ -64,6 +64,7 @@ namespace QuickSound.Tray
             _tray.Visible = true;
             _timer.Start();
             Installer.EnableAutostart(); // launching the app again turns the automatic start back on
+            SoundBoost.LeaveEqualizerApo();
             if (_settings.Boost > 100) _sound.SetBoost(_settings.Boost);
             if (openWindow) _window.BringUp();
             // An update leaves its installer in the temp folder; it is removed once that installer has finished.
@@ -133,6 +134,8 @@ namespace QuickSound.Tray
                 .Select(l => Item(l.Item2, _settings.Language == l.Item1, () => SetLanguage(l.Item1)))));
             _menu.Items.Add(Item("QuickSound " + AppInfo.VersionText + T(" sur GitHub", " on GitHub"), false, () =>
                 Process.Start(new ProcessStartInfo(AppInfo.RepositoryUrl) { UseShellExecute = true })?.Dispose()));
+            if (_sound.GetBoostState() >= BoostState.NotOnThisDevice)
+                _menu.Items.Add(Item(T("Retirer le boost du son…", "Remove the sound boost…"), false, () => Task.Run(() => SoundBoost.Uninstall())));
             _menu.Items.Add(Item(T("Désinstaller…", "Uninstall…"), false, Uninstall));
             _menu.Items.Add(Item(T("Quitter", "Quit"), false, Quit));
         }
@@ -196,7 +199,7 @@ namespace QuickSound.Tray
             _timer.Stop();
             _window.Hide();
             _tray.Visible = false;
-            Installer.RemoveInstallation(); // the folder itself is deleted shortly after this process exits
+            Installer.RemoveInstallation(false); // the folder itself is deleted shortly after this process exits
             MessageBox.Show(Installer.DoneText, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
             Shutdown();
         }

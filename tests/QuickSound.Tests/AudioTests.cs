@@ -50,35 +50,9 @@ namespace QuickSound.Tests
             Assert.Equal(MicLevel.Silent, judge.Add(unchecked(int.MaxValue + 4000), 0));
         }
 
-        private const string Example = "Preamp: -6 dB\r\nInclude: example.txt\r\nGraphicEQ: 25 0; 40 0; 63 0";
-
         [Fact]
-        public void The_example_of_equalizer_apo_is_switched_off()
-        {
-            string config = SoundBoost.AddInclude(Example);
-            Assert.StartsWith("Include: QuickSound.txt\r\n# Preamp: -6 dB\r\n# Include: example.txt\r\n", config);
-            Assert.Equal(config, SoundBoost.AddInclude(config));
-        }
-
-        [Theory]
-        [InlineData("Preamp: -3 dB\r\nInclude: mine.txt")]
-        [InlineData("Preamp: -6 dB\r\nInclude: example.txt\r\nGraphicEQ: 25 0; 40 3")]
-        [InlineData("Device: Speakers\r\nPreamp: -6 dB\r\nInclude: example.txt")]
-        [InlineData("")]
-        public void The_settings_of_the_user_are_kept(string config)
-        {
-            Assert.Equal("Include: QuickSound.txt\r\n" + config, SoundBoost.AddInclude(config));
-            Assert.Equal(config, SoundBoost.RemoveInclude(SoundBoost.AddInclude(config)));
-        }
-
-        [Fact]
-        public void The_boost_is_written_in_decibels_and_spares_the_microphone()
-        {
-            Assert.Contains("Preamp: 6.02 dB", SoundBoost.Content(200));
-            Assert.Contains("Preamp: 0.00 dB", SoundBoost.Content(100));
-            Assert.Contains("Preamp: 9.54 dB", SoundBoost.Content(5000));
-            Assert.Contains("If: stage != \"capture\"", SoundBoost.Content(200));
-        }
+        public void Our_line_leaves_the_settings_of_equalizer_apo() =>
+            Assert.Equal("Preamp: -3 dB\r\nInclude: mine.txt", SoundBoost.RemoveInclude("Include: QuickSound.txt\r\nPreamp: -3 dB\r\nInclude: mine.txt"));
 
         [Fact]
         public void Small_movements_of_the_wheel_add_up()

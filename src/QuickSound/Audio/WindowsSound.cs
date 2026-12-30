@@ -157,7 +157,11 @@ namespace QuickSound.Audio
                 boost.GetLevelRange(0, out float min, out float max, out float step);
                 return new MicBoost { Levels = Hardware.Levels(min, max, step), Current = boost.GetLevel(0) };
             }
-            catch (Exception ex) when (Com.IsFailure(ex)) { return null; } // a driver without a usable description
+            catch (Exception ex) when (Com.IsFailure(ex)) // a driver without a usable description, or the audio service has restarted
+            {
+                _boostOwner = null;
+                return null;
+            }
         }
 
         public void SetMicBoost(float decibels)
@@ -272,16 +276,13 @@ namespace QuickSound.Audio
             try
             {
                 string id = _enumerator.Default(Flow.Output)?.GetId();
-                return id == null ? BoostState.NotInstalled : SoundBoost.State(id);
+                return id == null ? BoostState.Impossible : SoundBoost.State(id);
             }
-            catch (Exception ex) when (Com.IsFailure(ex)) { return BoostState.NotInstalled; }
+            catch (Exception ex) when (Com.IsFailure(ex)) { return BoostState.Impossible; }
         }
 
-        public void SetBoost(int percent)
-        {
-            try { SoundBoost.Set(percent); }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { } // being read: the next change will do
-        }
+        public void SetBoost(int percent) => SoundBoost.Set(percent);
+        public Task InstallBoost() => SoundBoost.Install();
 
         public IMicTest StartMicTest() => new MicTest();
     }
