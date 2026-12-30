@@ -102,7 +102,7 @@ class Module final : public IAudioProcessingObject, public IAudioProcessingObjec
     {
         if (!asked || !supported) return E_POINTER;
         *supported = nullptr;
-        UNCOMPRESSEDAUDIOFORMAT a, b;
+        UNCOMPRESSEDAUDIOFORMAT a = {}, b = {};
         bool hasOther = other && Usable(other, b);
         if (Usable(asked, a) && (!other || (hasOther && a.dwSamplesPerFrame == b.dwSamplesPerFrame && a.fFramesPerSecond == b.fFramesPerSecond)))
         {
@@ -175,7 +175,7 @@ public:
     {
         if (_locked) return APOERR_APO_LOCKED;
         if (inputs != 1 || outputs != 1 || !in || !out) return APOERR_NUM_CONNECTIONS_INVALID;
-        UNCOMPRESSEDAUDIOFORMAT a, b;
+        UNCOMPRESSEDAUDIOFORMAT a = {}, b = {};
         if (!Usable(in[0]->pFormat, a) || !Usable(out[0]->pFormat, b) || a.dwSamplesPerFrame != b.dwSamplesPerFrame) return APOERR_FORMAT_NOT_SUPPORTED;
         _channels = a.dwSamplesPerFrame;
         _recovery = 1 - expf(-1 / (0.15f * a.fFramesPerSecond));
