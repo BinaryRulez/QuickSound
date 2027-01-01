@@ -1,0 +1,45 @@
+name: Long tests
+
+# Our boost and every sound setting, in the real sound engine of Windows, on a virtual sound card.
+# They run beside the quick ones, on every pull request. A release does not wait for them.
+
+on:
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**', LICENSE]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: long-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sound:
+    name: Real sound
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build the sound module
+        shell: pwsh
+        run: ./build/build-module.ps1
+
+      # What is played on the output of this sound card comes back on its microphone.
+      - name: Install a virtual audio cable
+        shell: powershell
+        run: |
+          git clone --quiet https://github.com/LABSN/sound-ci-helpers "$env:RUNNER_TEMP\sound"
+          git -C "$env:RUNNER_TEMP\sound" checkout --quiet 19599c3a177e6420c061a473b5aa63d1bc73c925
+          & "$env:RUNNER_TEMP\sound\windows\setup_sound.ps1"
+
+      - name: Tests
+        env:
+          QUICKSOUND_VIRTUAL_CABLE: '1'
+        run: dotnet test QuickSound.sln --configuration Release --filter "FullyQualifiedName~QuickSound.Tests.Real" --logger "console;verbosity=detailed"
